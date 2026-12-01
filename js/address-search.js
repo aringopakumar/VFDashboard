@@ -24,9 +24,13 @@
   var PHOTON = 'https://photon.komoot.io/api/';
   var CENSUS = 'https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress';
   var CA_BBOX = '-124.6,32.4,-114.0,42.1';
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  var MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
     'September', 'October', 'November', 'December'];
-  var BANDS = ['Much lower', 'Lower', 'Higher', 'Much higher'];
+  var MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+    'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function MONTHS(i) { return T(MONTHS_EN[i], MONTHS_ES[i]); }
+  function BANDS(i) { return T(['Much lower', 'Lower', 'Higher', 'Much higher'][i], ['Mucho más baja', 'Más baja', 'Más alta', 'Mucho más alta'][i]); }
+  var BAND_COLORS = ['#fbd9c0', '#f29e68', '#c94e1f', '#6b2609'];
   var HIGHLY_ENDEMIC = 20; /* Labor Code 6709: more than 20 cases per 100,000 a year */
 
   var $ = function (id) { return document.getElementById(id); };
@@ -167,19 +171,38 @@
   }
   function compareToState(r) {
     var x = r / STATE_RATE, st = rate(STATE_RATE);
-    if (x >= 3) return 'About ' + Math.round(x) + ' times the California rate of ' + st + '.';
-    if (x >= 1.25) return 'About ' + x.toFixed(1) + ' times the California rate of ' + st + '.';
-    if (x >= 0.8) return 'Close to the California rate of ' + st + '.';
-    if (x >= 0.2) return 'Below the California rate of ' + st + '.';
-    return 'Far below the California rate of ' + st + '.';
+    if (x >= 3) return T('About ' + Math.round(x) + ' times the California rate of ' + st + '.', 'Unas ' + Math.round(x) + ' veces la tasa de California, que es de ' + st + '.');
+    if (x >= 1.25) return T('About ' + x.toFixed(1) + ' times the California rate of ' + st + '.', 'Unas ' + x.toFixed(1) + ' veces la tasa de California, que es de ' + st + '.');
+    if (x >= 0.8) return T('Close to the California rate of ' + st + '.', 'Cerca de la tasa de California, que es de ' + st + '.');
+    if (x >= 0.2) return T('Below the California rate of ' + st + '.', 'Por debajo de la tasa de California, que es de ' + st + '.');
+    return T('Far below the California rate of ' + st + '.', 'Muy por debajo de la tasa de California, que es de ' + st + '.');
   }
   function monthWord(share) {
-    if (share >= 9.5) return 'One of the busiest months';
-    if (share >= 8.85) return 'Busier than average';
-    if (share >= 7.9) return 'About average';
-    if (share >= 6.5) return 'Quieter than average';
-    return 'The quietest month';
+    if (share >= 9.5) return T('One of the busiest months', 'Uno de los meses con más casos');
+    if (share >= 8.85) return T('Busier than average', 'Más casos que el promedio');
+    if (share >= 7.9) return T('About average', 'Cerca del promedio');
+    if (share >= 6.5) return T('Quieter than average', 'Menos casos que el promedio');
+    return T('The quietest month', 'El mes con menos casos');
   }
+
+  /* Four-band dial for the climate match, like a fire-danger sign. No text inside, so it reads the
+     same in both languages. band is 0 to 3, or -1 for none. */
+  function gauge(band, size) {
+    var cx = 100, cy = 100, R = 88, r = 58, s = '';
+    function pt(rad, deg) { var a = deg * Math.PI / 180; return (cx + rad * Math.cos(a)).toFixed(1) + ' ' + (cy - rad * Math.sin(a)).toFixed(1); }
+    for (var i = 0; i < 4; i++) {
+      var a0 = 180 - i * 45 - (i ? 1 : 0), a1 = 180 - (i + 1) * 45 + (i < 3 ? 1 : 0);
+      s += '<path d="M' + pt(R, a0) + 'A' + R + ' ' + R + ' 0 0 1 ' + pt(R, a1) + 'L' + pt(r, a1) + 'A' + r + ' ' + r + ' 0 0 0 ' + pt(r, a0) + 'Z" fill="' + BAND_COLORS[i] + '"' +
+        (band >= 0 && i !== band ? ' fill-opacity=".45"' : '') + '/>';
+    }
+    if (band >= 0) {
+      var m = 180 - (band + 0.5) * 45;
+      s += '<path d="M' + pt(9, m - 90) + 'L' + pt(82, m) + 'L' + pt(9, m + 90) + 'Z" fill="#1a1a1a"/><circle cx="100" cy="100" r="11" fill="#1a1a1a"/><circle cx="100" cy="100" r="4" fill="#fff"/>';
+    }
+    return '<svg class="gauge" viewBox="0 0 200 112" width="' + (size || 150) + '" aria-hidden="true">' + s + '</svg>';
+  }
+  window.VFGauge = gauge;
+  window.VFGaugeColors = BAND_COLORS;
   function monthBars(sel) {
     var W = 240, H = 46, n = 12, gap = 3, bw = (W - gap * (n - 1)) / n, mx = Math.max.apply(null, G.months), s = '';
     G.months.forEach(function (v, i) {
@@ -187,64 +210,80 @@
       s += '<rect x="' + x.toFixed(1) + '" y="' + (H - 12 - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) +
         '" rx="1.5" fill="' + (i === sel ? 'var(--navy)' : '#d9d5ca') + '"/>';
       s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 1) + '" text-anchor="middle" font-size="8.5" fill="' +
-        (i === sel ? 'var(--navy)' : '#77736b') + '"' + (i === sel ? ' font-weight="700"' : '') + '>' + MONTHS[i].charAt(0) + '</text>';
+        (i === sel ? 'var(--navy)' : '#77736b') + '"' + (i === sel ? ' font-weight="700"' : '') + '>' + MONTHS(i).charAt(0).toUpperCase() + '</text>';
     });
-    return '<svg class="lk-bars" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Share of a year\'s cases reported in each month, statewide. ' +
-      MONTHS[sel] + ' is highlighted.">' + s + '</svg>';
+    return '<svg class="lk-bars" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + T('Share of a year\'s cases reported in each month, statewide. ' +
+      MONTHS(sel) + ' is highlighted.', 'Porcentaje de los casos del año que se reportan en cada mes, en todo el estado. Se resalta ' + MONTHS(sel) + '.') + '">' + s + '</svg>';
   }
 
   /* ---------- result ---------- */
 
   var LAST = null;
 
+  function rateBars(cr) {
+    var rows = [[T('This county', 'Este condado'), cr, 'var(--rule)'], [T('All of California', 'Todo California'), STATE_RATE, '#8f8c84']];
+    var mx = Math.max(cr, STATE_RATE, HIGHLY_ENDEMIC) * 1.04, lx = (100 * HIGHLY_ENDEMIC / mx).toFixed(1);
+    return '<div class="lk-rb" aria-hidden="true">' + rows.map(function (q) {
+      return '<div class="lk-rbn">' + q[0] + '</div><div class="lk-rbt"><i style="width:' + Math.max(1.5, 100 * q[1] / mx).toFixed(1) + '%;background:' + q[2] + '"></i>' +
+        '<s style="left:' + lx + '%"></s></div><div class="lk-rbv">' + rate(q[1]) + '</div>';
+    }).join('') + '<div></div><div class="lk-rbk"><s style="left:' + lx + '%"></s><span style="left:' + lx + '%">' + T('20 = the law\'s line', '20 = límite de la ley') + '</span></div><div></div></div>';
+  }
+
   function render(r) {
     var d = CD[r.county], area = r.area !== null && PD[r.area] ? PD[r.area] : null, h = '';
-    var mo = r.month, share = G.months[mo];
+    var mo = r.month, share = G.months[mo], cn = T(esc(r.county) + ' County', 'condado de ' + esc(r.county));
+    var aname = area ? T(area.n, (window.PD_ES && PD_ES[r.area]) || area.n) : null;
     h += '<div class="lk-res">';
-    h += '<div class="lk-head"><b>' + esc(r.label) + '</b><span>' + esc(r.county) + ' County' +
-      (area ? ' &middot; ' + esc(area.n) : '') + '</span></div>';
+    h += '<div class="lk-head"><b>' + esc(r.label) + '</b><span>' + T(cn, 'Condado de ' + esc(r.county)) +
+      (aname ? ' &middot; ' + esc(aname) : '') + '</span></div>';
     h += '<div class="lk-grid">';
 
-    /* reported illness */
+    /* 1. reported illness */
     var few = d.casesR < 20;
-    h += '<div class="lk-card"><div class="lk-k">Reported illness in ' + esc(r.county) + ' County</div>' +
+    h += '<div class="lk-card"><div class="lk-k"><span class="lk-n">1</span>' + T('Illness reported in ' + cn, 'Casos reportados en el ' + cn) + '</div>' +
       '<div class="lk-big">' + rate(d.rateR) + '</div>' +
-      '<div class="lk-u">cases a year per 100,000 residents, 2019 to 2023</div>' +
+      '<div class="lk-u">' + T('cases a year for every 100,000 people, 2019 to 2023', 'casos al año por cada 100,000 habitantes, 2019 a 2023') + '</div>' +
+      rateBars(d.rateR) +
       '<p>' + compareToState(d.rateR) + ' ' +
       (d.rateR > HIGHLY_ENDEMIC
-        ? 'Above the 20 per 100,000 that California law uses to call a county highly endemic.'
-        : 'Below the 20 per 100,000 that California law uses to call a county highly endemic.') +
-      (few ? ' Based on few cases, so this rate can swing a lot.' : '') + '</p></div>';
+        ? T('That is above the line California law uses to call a county “highly endemic”.', 'Está por encima del límite que la ley de California usa para llamar a un condado “altamente endémico”.')
+        : T('That is below the line California law uses to call a county “highly endemic”.', 'Está por debajo del límite que la ley de California usa para llamar a un condado “altamente endémico”.')) +
+      (few ? T(' Based on few cases, so this rate can jump around.', ' Se basa en pocos casos, así que esta tasa puede cambiar mucho.') : '') + '</p></div>';
 
-    /* climate match */
-    h += '<div class="lk-card"><div class="lk-k">Climate match at this spot</div>';
+    /* 2. climate match */
+    h += '<div class="lk-card"><div class="lk-k"><span class="lk-n">2</span>' + T('Climate match at this spot', 'Similitud climática en este punto') + '</div>';
     if (r.band >= 0) {
-      h += '<div class="lk-big lk-word">' + BANDS[r.band] + '</div>' +
-        '<div class="lk-u">than most of California, in the 4&nbsp;km square around this address</div>' +
-        '<p>How closely the climate here resembles places where people already get sick. It is not a soil test and does not measure dust.</p>';
+      h += '<div class="lk-gauge">' + gauge(r.band, 132) + '<div><div class="lk-big lk-word">' + BANDS(r.band) + '</div>' +
+        '<div class="lk-u">' + T('than most of California, in the 4&nbsp;km square around this address', 'que la mayor parte de California, en el cuadro de 4&nbsp;km alrededor de esta dirección') + '</div></div></div>' +
+        '<p>' + T('How much the climate here is like places where people already get sick. Like a fire-danger sign, it shows conditions, not the fungus itself. It is not a soil test.', 'Qué tanto se parece el clima de aquí al de los lugares donde la gente ya se enferma. Como un letrero de riesgo de incendio, muestra las condiciones, no el hongo. No es una prueba de suelo.') + '</p>';
     } else {
-      h += '<div class="lk-big lk-word">Not available</div><p>This spot is outside the area the climate model covers.</p>';
+      h += '<div class="lk-big lk-word">' + T('Not available', 'No disponible') + '</div><p>' + T('This spot is outside the area the climate model covers.', 'Este punto está fuera del área que cubre el modelo climático.') + '</p>';
     }
     h += '</div>';
 
-    /* month */
-    var opts = MONTHS.map(function (m, i) { return '<option value="' + i + '"' + (i === mo ? ' selected' : '') + '>' + m + '</option>'; }).join('');
-    h += '<div class="lk-card"><div class="lk-k"><label for="lkMonth">Month</label> <select id="lkMonth">' + opts + '</select></div>' +
+    /* 3. month */
+    var opts = MONTHS_EN.map(function (m, i) { return '<option value="' + i + '"' + (i === mo ? ' selected' : '') + '>' + MONTHS(i) + '</option>'; }).join('');
+    h += '<div class="lk-card"><div class="lk-k"><span class="lk-n">3</span><label for="lkMonth">' + T('Time of year', 'Época del año') + '</label> <select id="lkMonth">' + opts + '</select></div>' +
       '<div class="lk-big lk-word">' + monthWord(share) + '</div>' +
-      '<div class="lk-u">' + share.toFixed(1) + '% of a year\'s cases are reported in ' + MONTHS[mo] + ', statewide (an even spread would be 8.3%)</div>' +
+      '<div class="lk-u">' + T(share.toFixed(1) + '% of a year\'s cases are reported in ' + MONTHS(mo) + ', statewide. An even spread would be 8.3%.', 'El ' + share.toFixed(1) + '% de los casos del año se reportan en ' + MONTHS(mo) + ', en todo el estado. Si se repartieran por igual, sería el 8.3%.') + '</div>' +
       monthBars(mo) +
-      '<p class="lk-small">Counted by month of report, 2018 to 2025, which trails infection by a few weeks. Not available by county or by week.</p></div>';
+      '<p class="lk-small">' + T('Counted by month of report, 2018 to 2025, which comes a few weeks after infection. Not available by county or by week.', 'Contados por mes de reporte, 2018 a 2025, que llega unas semanas después de la infección. No hay datos por condado ni por semana.') + '</p></div>';
 
     h += '</div>';
 
-    /* extra facts */
+    /* what it means */
+    var higher = d.rateR > HIGHLY_ENDEMIC || r.band >= 2;
     var more = [];
-    if (area) more.push('In this area, ' + area.pct.toFixed(0) + '% of working residents are in outdoor industries such as farming, construction, mining and oil and gas (survey estimate).');
-    if (d.end) more.push(esc(r.county) + ' County is named in Labor Code 6709, so construction employers here must give workers Valley Fever awareness training.');
-    if (more.length) h += '<ul class="lk-more">' + more.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
+    if (area) more.push(T('In this area, ' + area.pct.toFixed(0) + '% of working residents are in outdoor industries such as farming, construction, mining and oil and gas (survey estimate).', 'En esta zona, el ' + area.pct.toFixed(0) + '% de los residentes que trabajan están en industrias al aire libre, como el campo, la construcción, la minería y el petróleo y gas (estimación de encuesta).'));
+    if (d.end) more.push(T(cn.charAt(0).toUpperCase() + cn.slice(1) + ' is named in Labor Code 6709, so construction employers here must give workers Valley Fever awareness training.', 'El ' + cn + ' aparece en el Código Laboral, sección 6709, así que los empleadores de la construcción aquí deben capacitar a sus trabajadores sobre la fiebre del valle.'));
+    h += '<div class="lk-means' + (higher ? ' hi' : '') + '"><b>' + T('What this means', 'Qué significa') + '</b> ' +
+      (higher
+        ? T('If you work outdoors here, keep dust down, know the symptoms, and ask your employer about respirators and training.', 'Si trabaja al aire libre aquí, controle el polvo, conozca los síntomas y pregunte a su empleador sobre respiradores y capacitación.')
+        : T('Valley Fever is less common here, but dust from dry soil can still carry the fungus, most often in late summer and fall.', 'La fiebre del valle es menos común aquí, pero el polvo de tierra seca todavía puede llevar el hongo, sobre todo a finales del verano y en otoño.')) +
+      (more.length ? '<ul class="lk-more">' + more.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' : '') + '</div>';
 
-    h += '<p class="lk-act"><a href="#map" id="lkShow">Show on the map</a><a href="#protect">How to protect workers</a></p>';
-    h += '<p class="lk-fine">These describe the area, not any one person\'s chance of getting sick. Most people who breathe in the spores never feel ill.</p>';
+    h += '<p class="lk-act"><a href="#symptoms">' + T('Know the symptoms', 'Conozca los síntomas') + '</a><a href="#protect">' + T('How to protect workers', 'Cómo proteger a los trabajadores') + '</a><a href="#map" id="lkShow">' + T('Show on the map', 'Ver en el mapa') + '</a></p>';
+    h += '<p class="lk-fine">' + T('These describe the area, not any one person\'s chance of getting sick. Most people who breathe in the spores never feel ill.', 'Esto describe la zona, no la probabilidad de que una persona se enferme. La mayoría de quienes respiran las esporas nunca se enferman.') + '</p>';
     h += '</div>';
     out.innerHTML = h;
 
@@ -283,7 +322,7 @@
     var xy = project(place.lon, place.lat), S = shapes();
     var county = place.county && CD[place.county] ? place.county : locate(xy[0], xy[1], S.county);
     if (!county) {
-      message('That spot looks to be outside California. This lookup covers California addresses only.', 'warn');
+      message(T('That spot looks to be outside California. This lookup covers California addresses only.', 'Ese punto parece estar fuera de California. Esta búsqueda solo cubre direcciones de California.'), 'warn');
       return null;
     }
     var area = locate(xy[0], xy[1], S.area);
@@ -361,18 +400,18 @@
      anything else, or a miss, goes to Photon. */
   function lookupText(q) {
     var street = /^\s*\d+\s+\S/.test(q);
-    message('Looking up &ldquo;' + esc(q) + '&rdquo;&hellip;', 'busy');
+    message(T('Looking up', 'Buscando') + ' &ldquo;' + esc(q) + '&rdquo;&hellip;', 'busy');
     var first = street ? census(q).catch(function () { return null; }) : Promise.resolve(null);
     return first.then(function (hit) {
-      if (hit && hit.outside) { message('That address is outside California. This lookup covers California addresses only.', 'warn'); return; }
+      if (hit && hit.outside) { message(T('That address is outside California. This lookup covers California addresses only.', 'Esa dirección está fuera de California. Esta búsqueda solo cubre direcciones de California.'), 'warn'); return; }
       if (hit) { showFor(hit); return; }
       return photon(q, 1).then(function (r) {
         if (r.length) showFor(r[0]);
-        else message('We couldn&rsquo;t find that address in California. Try adding the city or ZIP code, or pick a county on the map below.', 'warn');
+        else message(T('We couldn&rsquo;t find that address in California. Try adding the city or ZIP code, or pick a county on the map below.', 'No encontramos esa dirección en California. Agregue la ciudad o el código postal, o elija un condado en el mapa de abajo.'), 'warn');
       });
     }).catch(function (e) {
       if (e && e.name === 'AbortError') return;
-      message('The address service didn&rsquo;t respond. Try again in a moment, or pick a county on the map below.', 'warn');
+      message(T('The address service didn&rsquo;t respond. Try again in a moment, or pick a county on the map below.', 'El servicio de direcciones no respondió. Intente de nuevo en un momento o elija un condado en el mapa de abajo.'), 'warn');
     });
   }
 
@@ -435,6 +474,8 @@
     if (!q) { input.focus(); return; }
     lookupText(q);
   });
+
+  document.addEventListener('vf:lang', function () { if (LAST && out.querySelector('.lk-res')) render(LAST); });
 
   /* For testing and for other scripts: look up a known point without the network. */
   window.VFLookup = {
