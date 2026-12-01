@@ -380,7 +380,7 @@ function tabsInit(){var t=['tab1','tab2','tab3'];
   pick(0)}
 function navInit(){var as=document.querySelectorAll('.nav a');if(!('IntersectionObserver' in window))return;
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){as.forEach(function(a){var on=a.getAttribute('href')==='#'+e.target.id;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')})}})},{rootMargin:'-45% 0px -50% 0px'});
-  ['lookup','symptoms','how','protect','map','years','kernclose','who','checked','limits','words','tech'].forEach(function(id){var el=$(id);if(el)io.observe(el)})}
+  ['lookup','symptoms','how','protect','map','years','kernclose','who','checked','tech'].forEach(function(id){var el=$(id);if(el)io.observe(el)})}
 
 /* redraw everything built by script when the language changes */
 document.addEventListener('vf:lang',function(){

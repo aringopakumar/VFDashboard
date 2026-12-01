@@ -240,7 +240,7 @@
 
     /* 1. reported illness */
     var few = d.casesR < 20;
-    h += '<div class="lk-card"><div class="lk-k"><span class="lk-n">1</span>' + T('Illness reported in ' + cn, 'Casos reportados en el ' + cn) + '</div>' +
+    h += '<div class="lk-card"><div class="lk-k">' + T('Illness reported in ' + cn, 'Casos reportados en el ' + cn) + '</div>' +
       '<div class="lk-big">' + rate(d.rateR) + '</div>' +
       '<div class="lk-u">' + T('cases a year for every 100,000 people, 2019 to 2023', 'casos al año por cada 100,000 habitantes, 2019 a 2023') + '</div>' +
       rateBars(d.rateR) +
@@ -251,7 +251,7 @@
       (few ? T(' Based on few cases, so this rate can jump around.', ' Se basa en pocos casos, así que esta tasa puede cambiar mucho.') : '') + '</p></div>';
 
     /* 2. climate match */
-    h += '<div class="lk-card"><div class="lk-k"><span class="lk-n">2</span>' + T('Climate match at this spot', 'Similitud climática en este punto') + '</div>';
+    h += '<div class="lk-card"><div class="lk-k">' + T('Climate match at this spot', 'Similitud climática en este punto') + '</div>';
     if (r.band >= 0) {
       h += '<div class="lk-gauge">' + gauge(r.band, 132) + '<div><div class="lk-big lk-word">' + BANDS(r.band) + '</div>' +
         '<div class="lk-u">' + T('than most of California, in the 4&nbsp;km square around this address', 'que la mayor parte de California, en el cuadro de 4&nbsp;km alrededor de esta dirección') + '</div></div></div>' +
@@ -263,7 +263,7 @@
 
     /* 3. month */
     var opts = MONTHS_EN.map(function (m, i) { return '<option value="' + i + '"' + (i === mo ? ' selected' : '') + '>' + MONTHS(i) + '</option>'; }).join('');
-    h += '<div class="lk-card"><div class="lk-k"><span class="lk-n">3</span><label for="lkMonth">' + T('Time of year', 'Época del año') + '</label> <select id="lkMonth">' + opts + '</select></div>' +
+    h += '<div class="lk-card"><div class="lk-k"><label for="lkMonth">' + T('Time of year', 'Época del año') + '</label> <select id="lkMonth">' + opts + '</select></div>' +
       '<div class="lk-big lk-word">' + monthWord(share) + '</div>' +
       '<div class="lk-u">' + T(share.toFixed(1) + '% of a year\'s cases are reported in ' + MONTHS(mo) + ', statewide. An even spread would be 8.3%.', 'El ' + share.toFixed(1) + '% de los casos del año se reportan en ' + MONTHS(mo) + ', en todo el estado. Si se repartieran por igual, sería el 8.3%.') + '</div>' +
       monthBars(mo) +
