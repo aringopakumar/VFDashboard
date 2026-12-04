@@ -1,4 +1,4 @@
-/* Map data for the Valley Fever Heatmap. Built from the 12 October 2026 page; see README for sources. */
+/* Map data for the Valley Fever Exposure Risk. Built from the 12 October 2026 page; see README for sources. */
 /* CD: Counties. rateR/rateH: reported cases per 100,000 a year, 2019-2023 / 2001-2023. casesR/casesH: total cases. pop: residents. end: named in Labor Code 6709. bb: bounding box in map units. cb: climate band. est/estO: ACS workers / outdoor workers. */
 var CD={
 "Los Angeles":{"rateR":13.4,"rateH":5.7,"casesR":6630,"casesH":12970,"pop":9904968,"end":false,"bb":[341.1,552.3,419.9,706.5],"cb":"lower","est":304305,"estO":17615},

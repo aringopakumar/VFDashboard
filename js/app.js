@@ -1,4 +1,4 @@
-/* Valley Fever Heatmap: map, year-by-year view, Kern close-up and section menu.
+/* Valley Fever Exposure Risk: map, year-by-year view, Kern close-up and section menu.
    Data comes from data/*.js, loaded first. All text goes through T(english, spanish) from
    js/i18n.js, and each view redraws when the language changes (the "vf:lang" event). */
 var RAST={R:'img/climate-2019-2023.png',H:'img/climate-2001-2023.png'};

@@ -1,4 +1,4 @@
-/* Valley Fever Heatmap concept: the step-by-step explainer, the explainer graphics in the data
+/* Valley Fever Exposure Risk concept: the step-by-step explainer, the explainer graphics in the data
    sections, and the printable crew handout. Uses T() from js/i18n.js and VFGauge from
    js/address-search.js. Everything redraws when the language changes. */
 (function () {

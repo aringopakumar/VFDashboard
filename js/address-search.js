@@ -1,4 +1,4 @@
-/* Address lookup for the Valley Fever Heatmap.
+/* Address lookup for the Valley Fever Exposure Risk.
 
    A visitor types a California address. The page finds its coordinates, then works out,
    using only the map data already on this page:

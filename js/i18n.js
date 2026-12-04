@@ -1,4 +1,4 @@
-/* English and Spanish for the Valley Fever Heatmap.
+/* English and Spanish for the Valley Fever Exposure Risk.
 
    Static text is written twice in the page, as <span data-l="en"> and <span data-l="es">, and CSS
    shows one set. Attributes (aria-label, placeholder, alt, title) carry their Spanish in
@@ -12,8 +12,8 @@
   var root = document.documentElement;
   var ATTRS = ['aria-label', 'placeholder', 'alt', 'title', 'content'];
   var TITLE = {
-    en: 'Valley Fever Heatmap | Cal/OSHA (concept)',
-    es: 'Mapa de la fiebre del valle | Cal/OSHA (propuesta)'
+    en: 'Valley Fever Exposure Risk | Cal/OSHA (concept)',
+    es: 'Riesgo de exposición a la fiebre del valle | Cal/OSHA (propuesta)'
   };
 
   function initial() {
