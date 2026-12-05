@@ -171,7 +171,7 @@
   }
   function compareToState(r) {
     var x = r / STATE_RATE, st = rate(STATE_RATE);
-    if (x >= 3) return T('About ' + Math.round(x) + ' times the California rate of ' + st + '.', 'Unas ' + Math.round(x) + ' veces la tasa de California, que es de ' + st + '.');
+    if (x >= 3) return T('About ' + NW(Math.round(x)) + ' times the California rate of ' + st + '.', 'Unas ' + NW(Math.round(x)) + ' veces la tasa de California, que es de ' + st + '.');
     if (x >= 1.25) return T('About ' + x.toFixed(1) + ' times the California rate of ' + st + '.', 'Unas ' + x.toFixed(1) + ' veces la tasa de California, que es de ' + st + '.');
     if (x >= 0.8) return T('Close to the California rate of ' + st + '.', 'Cerca de la tasa de California, que es de ' + st + '.');
     if (x >= 0.2) return T('Below the California rate of ' + st + '.', 'Por debajo de la tasa de California, que es de ' + st + '.');

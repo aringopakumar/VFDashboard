@@ -72,12 +72,13 @@
   function dots() {
     var host = $('dotsq'); if (!host) return;
     var ca = Math.round(stateRate() / 10), kern = Math.round(CD.Kern.rateR / 10);
+    var about = function (n) { return n === 1 ? T('about one', 'alrededor de una') : T('about ', 'unas ') + NW(n, true); };
     host.innerHTML =
-      '<figure>' + dotSquare(ca, 7) + '<figcaption><b>California</b>' + T('about ' + ca + ' in 10,000', 'unas ' + ca + ' de cada 10,000') + '</figcaption></figure>' +
-      '<figure>' + dotSquare(kern, 11) + '<figcaption><b>' + T('Kern County', 'Condado de Kern') + '</b>' + T('about ' + kern + ' in 10,000', 'unas ' + kern + ' de cada 10,000') + '</figcaption></figure>';
+      '<figure>' + dotSquare(ca, 7) + '<figcaption><b>California</b>' + about(ca) + T(' in 10,000', ' de cada 10,000') + '</figcaption></figure>' +
+      '<figure>' + dotSquare(kern, 11) + '<figcaption><b>' + T('Kern County', 'Condado de Kern') + '</b>' + about(kern) + T(' in 10,000', ' de cada 10,000') + '</figcaption></figure>';
     host.setAttribute('role', 'img');
-    host.setAttribute('aria-label', T('Two squares of 10,000 people each. California: about ' + ca + ' reported with Valley Fever a year. Kern County: about ' + kern + '.',
-      'Dos cuadros de 10,000 personas cada uno. California: unas ' + ca + ' reportadas con fiebre del valle al año. Condado de Kern: unas ' + kern + '.'));
+    host.setAttribute('aria-label', T('Two squares of 10,000 people each. California: ', 'Dos cuadros de 10,000 personas cada uno. California: ') + about(ca) +
+      T(' reported with Valley Fever a year. Kern County: ', ' reportadas con fiebre del valle al año. Condado de Kern: ') + about(kern) + '.');
   }
 
   /* ---------- climate match dial with its four bands ---------- */
@@ -105,8 +106,8 @@
     s.push('<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" style="font-family:inherit">');
     s.push('<rect x="' + L + '" y="' + top + '" width="' + (bw * 10).toFixed(1) + '" height="' + (H - top - bot) + '" fill="#eef4fc"/>');
     s.push('<rect x="' + (L + bw * 10).toFixed(1) + '" y="' + top + '" width="' + (bw * 13).toFixed(1) + '" height="' + (H - top - bot) + '" fill="#fdf1ec"/>');
-    s.push('<text x="' + (L + bw * 5).toFixed(1) + '" y="' + (top - 10) + '" text-anchor="middle" font-size="' + (nar ? 11.5 : 13) + '" font-weight="750" fill="#1d5aa3">' + T('Studied', 'Estudió') + '</text>');
-    s.push('<text x="' + (L + bw * 16.5).toFixed(1) + '" y="' + (top - 10) + '" text-anchor="middle" font-size="' + (nar ? 11.5 : 13) + '" font-weight="750" fill="#a8411a">' + T('Test: years it never saw', 'Examen: años que nunca vio') + '</text>');
+    s.push('<text x="' + (L + bw * 5).toFixed(1) + '" y="' + (top - 10) + '" text-anchor="middle" font-size="' + (nar ? 11.5 : 13) + '" font-weight="750" fill="#1d5aa3">' + T('Learning years', 'Años de aprendizaje') + '</text>');
+    s.push('<text x="' + (L + bw * 16.5).toFixed(1) + '" y="' + (top - 10) + '" text-anchor="middle" font-size="' + (nar ? 11.5 : 13) + '" font-weight="750" fill="#a8411a">' + T('Test years', 'Años de examen') + '</text>');
     [0, 0.25, 0.5].forEach(function (t) {
       var y = Y(t).toFixed(1);
       s.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="' + (t ? '#dcd8d0' : '#8f8c84') + '" stroke-width="1"/>');
@@ -127,8 +128,18 @@
     mean(10.2, 22.8, 0.248, '#a8411a', T('average 0.25', 'promedio 0.25'));
     var zy = Y(0);
     s.push('<text x="' + (W - R) + '" y="' + (zy + 30).toFixed(1) + '" text-anchor="end" font-size="' + (nar ? 10 : 11) + '" fill="#5a5a5a">' + T('0 = same as guessing', '0 = igual que adivinar') + '</text>');
-    s.push('<text x="' + X(10).toFixed(1) + '" y="' + (H - bot + 34) + '" text-anchor="middle" font-size="' + (nar ? 10 : 11) + '" font-weight="700" fill="#a8411a">' + T('first new year', 'primer año nuevo') + '</text>');
-    s.push('<text x="' + L + '" y="' + (H - 6) + '" font-size="' + (nar ? 10.5 : 12) + '" fill="#3a3a3a">' + T('Score for each year: how well the map ordered the 51 test counties', 'Puntaje de cada año: qué tan bien ordenó el mapa los 51 condados del examen') + '</text>');
+    s.push('<text x="' + X(10).toFixed(1) + '" y="' + (H - bot + 34) + '" text-anchor="middle" font-size="' + (nar ? 10 : 11) + '" font-weight="700" fill="#a8411a">' + T('first test year', 'primer año de examen') + '</text>');
+    var cap = T('Score for each year: how well the map ordered the 51 test counties', 'Puntaje de cada año: qué tan bien ordenó el mapa los 51 condados del examen');
+    if (!nar) s.push('<text x="' + L + '" y="' + (H - 6) + '" font-size="12" fill="#3a3a3a">' + cap + '</text>');
+    else {
+      /* on a phone the caption is too long for one line, so it wraps onto two */
+      var fit = Math.floor((W - 8) / (10.5 * 0.56)), words = cap.split(' '), l1 = '';
+      while (words.length && (l1 + ' ' + words[0]).trim().length <= fit) l1 = (l1 + ' ' + words.shift()).trim();
+      var last = l1.split(' ').pop();
+      if (/^\d+$/.test(last)) { words.unshift(last); l1 = l1.slice(0, -last.length).trim(); }
+      s.push('<text x="4" y="' + (H - 22) + '" font-size="10.5" fill="#3a3a3a">' + l1 + '</text>');
+      s.push('<text x="4" y="' + (H - 8) + '" font-size="10.5" fill="#3a3a3a">' + words.join(' ') + '</text>');
+    }
     s.push('</svg>');
     host.innerHTML = s.join('');
   }

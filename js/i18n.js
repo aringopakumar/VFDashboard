@@ -26,6 +26,15 @@
   var I = window.VFI18N = { lang: initial() };
   window.T = function (en, es) { return I.lang === 'es' ? es : en; };
 
+  /* Whole numbers from 0 to 9 are written as words, and 10 and up stay as figures. NW(n) gives the
+     word in the current language; fem asks for the Spanish feminine "una" for 1. */
+  var WORDS = { en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'],
+               es: ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'] };
+  window.NW = function (n, fem) {
+    if (n >= 0 && n < 10 && n === Math.floor(n)) return (I.lang === 'es' && n === 1 && fem) ? 'una' : WORDS[I.lang][n];
+    return String(n);
+  };
+
   function swapAttrs(l) {
     ATTRS.forEach(function (a) {
       document.querySelectorAll('[data-es-' + a + ']').forEach(function (el) {

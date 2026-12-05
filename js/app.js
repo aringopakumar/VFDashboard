@@ -37,7 +37,7 @@ var M={layer:'rate',period:'R',hi:false,sel:'Kern',psel:null,fk:null};
 var YBT={MODELED:'#4f3fc0',OBSERVED:'#a8411a',WEATHER:'#1d5aa3'};
 function stateRate(){var c=0,p=0;for(var n in CD){c+=(M.period==='R'?CD[n].rateR:CD[n].rateH)*CD[n].pop;p+=CD[n].pop}return c/p}
 function vsState(r){var s=stateRate(),x=r/s,st=fmtRate(s);
-  if(x>=3)return T('About '+Math.round(x)+' times the California rate of '+st+'.','Unas '+Math.round(x)+' veces la tasa de California, que es de '+st+'.');
+  if(x>=3)return T('About '+NW(Math.round(x))+' times the California rate of '+st+'.','Unas '+NW(Math.round(x))+' veces la tasa de California, que es de '+st+'.');
   if(x>=1.25)return T('About '+x.toFixed(1)+' times the California rate of '+st+'.','Unas '+x.toFixed(1)+' veces la tasa de California, que es de '+st+'.');
   if(x>=0.8)return T('Close to the California rate of '+st+'.','Cerca de la tasa de California, que es de '+st+'.');
   if(x>=0.2)return T('Below the California rate of '+st+'.','Por debajo de la tasa de California, que es de '+st+'.');
@@ -65,11 +65,11 @@ function paint(){
   $('pumas').style.display=isArea()?'':'none';
   document.querySelectorAll('#counties .cty').forEach(function(el){var n=el.getAttribute('data-n'),d=CD[n];if(!d)return;var r=M.period==='R'?d.rateR:d.rateH;
     if(L==='model'){el.setAttribute('fill-opacity','0')}else{el.setAttribute('fill-opacity','1');el.setAttribute('fill',rateColor(r))}
-    el.setAttribute('aria-label',cName(n)+'. '+(L==='model'?T('Climate match '+d.cb+' than most of California. ','Similitud climática '+band(d.cb).toLowerCase()+' que la mayor parte de California. '):'')+T(fmtRate(r)+' reported cases a year for every 100,000 people, '+span()+'.',fmtRate(r)+' casos reportados al año por cada 100,000 habitantes, '+span()+'.'));
+    el.setAttribute('aria-label',cName(n)+'. '+(L==='model'?T('Climate match '+d.cb+' than most of California. ','Similitud climática '+band(d.cb).toLowerCase()+' que la mayor parte de California. '):'')+T('Rate of '+fmtRate(r)+' reported cases a year for every 100,000 people, '+span()+'.','Tasa de '+fmtRate(r)+' casos reportados al año por cada 100,000 habitantes, '+span()+'.'));
     var tt=el.querySelector('title');if(tt)tt.textContent=cName(n)});
   document.querySelectorAll('#pumas .pum').forEach(function(el){var k=el.getAttribute('data-i'),d=PD[k],w=WP[k];
     el.setAttribute('fill',L==='work'?(d?workColor(d.pct):SBASE):sitesColor(w?w.t1.e:null));
-    if(d)el.setAttribute('aria-label',aName(k)+'. '+T(Math.round(d.pct)+' percent of working residents in outdoor industries.',Math.round(d.pct)+' por ciento de los residentes que trabajan están en industrias al aire libre.'))});
+    if(d)el.setAttribute('aria-label',aName(k)+'. '+T('Outdoor industries employ '+Math.round(d.pct)+' percent of working residents.','Las industrias al aire libre emplean al '+Math.round(d.pct)+' por ciento de los residentes que trabajan.'))});
   $('hiG').style.display=M.hi?'':'none';
   if(M.hi)document.querySelectorAll('#hiG path').forEach(function(p){var w=WP[p.getAttribute('data-k')];p.style.display=(w&&cls(w.t1['b'+M.period])==='both')?'':'none'});
   $('perGroup').style.display=(L==='rate'||L==='model'||M.hi)?'':'none';
@@ -211,10 +211,11 @@ function ybReadout(){
   h+=ybRow(ybIcon(YBC.wx,1),T('Winter rain, Oct '+(y-1)+' to Mar '+y,'Lluvia de invierno, oct. '+(y-1)+' a mar. '+y),a.rain_in[i].toFixed(1)+T(' in',' pulg.'),T('Rain. '+a.rain_pct[i]+'% of the 2001 to 2023 average here.','Lluvia. '+a.rain_pct[i]+'% del promedio de 2001 a 2023 en este lugar.'));
   $('ybRead').innerHTML=h+'</div>';
 }
-function ybChance(p){var n;if(p<0.001)return T('less than once in 1,000 tries','menos de una vez en 1,000 intentos');
-  if(p<0.0095){n=Math.round(p*1000);return T('about '+n+(n===1?' time':' times')+' in 1,000','unas '+n+(n===1?' vez':' veces')+' de cada 1,000')}
-  if(p<0.095){n=Math.max(1,Math.round(p*100));return T('about '+n+(n===1?' time':' times')+' in 100','unas '+n+(n===1?' vez':' veces')+' de cada 100')}
-  n=Math.round(p*10);return T('about '+n+(n===1?' time':' times')+' in 10','unas '+n+(n===1?' vez':' veces')+' de cada 10')}
+function ybTimes(n,of){return n===1?T('about once in '+of,'alrededor de una vez de cada '+of):T('about '+NW(n)+' times in '+of,'unas '+NW(n,true)+' veces de cada '+of)}
+function ybChance(p){if(p<0.001)return T('less than once in 1,000 tries','menos de una vez en 1,000 intentos');
+  if(p<0.0095)return ybTimes(Math.round(p*1000),'1,000');
+  if(p<0.095)return ybTimes(Math.max(1,Math.round(p*100)),'100');
+  return ybTimes(Math.round(p*10),'10')}
 function ybTable(){
   var a=YB.areas[ybArea],h='<table><caption class="sr">'+T(ybNm(ybArea)+' year by year',ybNm(ybArea)+' año por año')+'</caption><tr><th>'+T('Year','Año')+'</th><th class="n">'+T('Climate score (0 to 100)','Puntaje del clima (0 a 100)')+'</th><th class="n">'+T('Cases per 100,000 people','Casos por cada 100,000 habitantes')+'</th><th class="n">'+T('Number of cases','Número de casos')+'</th><th class="n">'+T('Winter rain (inches)','Lluvia de invierno (pulgadas)')+'</th><th class="n">'+T('Percent of average','Porcentaje del promedio')+'</th><th>'+T('Drought','Sequía')+'</th></tr>';
   YB.years.forEach(function(y,i){var dr=YB.droughts.some(function(d){return y>=d[0]&&y<=d[1]});
@@ -245,7 +246,8 @@ function ybFind(){
   var s=l.same_winter,x=l.same_winter_excl_reporting,sp=!!(s&&s.p<.05&&s.rho>0),xp=!!(x&&x.p<.05&&x.rho>0),b1,nums=[];
   if(s)nums.push(T('Rain in the winter just before vs. the change in cases: ','Lluvia del invierno anterior frente al cambio en los casos: ')+ybRho(s.rho)+T(' (chance alone would give this '+ybChance(s.p)+')',' (el puro azar daría esto '+ybChance(s.p)+')'));
   if(x)nums.push(T('The same without 2010, 2011 and 2019: ','Lo mismo sin 2010, 2011 y 2019: ')+ybRho(x.rho));
-  if(!ok)b1=T('Too few cases here (about '+Math.round(a.median_cases)+' a year) to tell whether rain makes a difference. The statewide view says more.','Hay muy pocos casos aquí (unos '+Math.round(a.median_cases)+' al año) para saber si la lluvia influye. La vista de todo el estado dice más.');
+  if(!ok){var mc=Math.round(a.median_cases),few=mc<1?T('fewer than one','menos de uno'):mc===1?T('about one','alrededor de uno'):T('about ','unos ')+NW(mc);
+    b1=T('Too few cases here ('+few+' a year) to tell whether rain makes a difference. The statewide view says more.','Hay muy pocos casos aquí ('+few+' al año) para saber si la lluvia influye. La vista de todo el estado dice más.')}
   else{
     b1=sp?T('Cases usually went up after a wetter winter. That is unlikely to be chance.','Los casos casi siempre subieron después de un invierno más lluvioso. Es poco probable que sea por azar.')
       :(s&&s.p<.05)?T('Cases usually went down after a wetter winter, the opposite of what studies found.','Los casos casi siempre bajaron después de un invierno más lluvioso, lo contrario de lo que encontraron los estudios.')
