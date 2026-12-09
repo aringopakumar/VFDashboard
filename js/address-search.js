@@ -10,11 +10,12 @@
    Where the coordinates come from:
      - California cities, towns and ZIP codes come from a list built into the page
        (data/places.js, from the Census Bureau's Gazetteer files), so they need no network call,
-     - the U.S. Census Bureau geocoder handles full street addresses, called as JSONP because
-       the service does not send CORS headers,
-     - Photon (photon.komoot.io, OpenStreetMap data) adds street and landmark suggestions.
-       It is a free public service that can be slow, so every Photon call has a time limit and
-       the built-in list never waits for it.
+     - Esri's ArcGIS World Geocoder suggests street addresses and landmarks as you type and
+       finds the one picked (suggest and findAddressCandidates, results not stored),
+     - the U.S. Census Bureau geocoder checks full street addresses typed without picking a
+       suggestion, called as JSONP because the service does not send CORS headers,
+     - Photon (photon.komoot.io, OpenStreetMap data) is a last backup.
+   Every outside call has a time limit, and the built-in list never waits for any of them.
    Nothing typed is stored by this page.
 
    Depends on globals defined by app.js: CD (county data), PD (area data), M (map state),
@@ -26,6 +27,11 @@
   if (!G || !document.getElementById('lkForm')) return;
 
   var PHOTON = 'https://photon.komoot.io/api/';
+  var ARCGIS = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/';
+  /* Optional ArcGIS API key. The World Geocoder answers suggest and single-address lookups
+     without one; a key limited to this site's web address gives Esri's higher limits. */
+  var ARCGIS_KEY = '';
+  var CA_CENTER = '-119.4,36.8';
   var CENSUS = 'https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress';
   var CA_BBOX = '-124.6,32.4,-114.0,42.1';
   var MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
@@ -398,19 +404,50 @@
   }
 
   /* Photon gets ms milliseconds to answer. A suggestion request also cancels the one before it. */
-  var sugCtl = null;
-  function photon(q, limit, ms, forSuggest) {
+  /* fetch JSON, giving up after ms milliseconds */
+  function getJSON(url, ms) {
     var c = typeof AbortController === 'function' ? new AbortController() : null;
-    if (forSuggest) { if (sugCtl) sugCtl.abort(); sugCtl = c; }
-    var url = PHOTON + '?q=' + encodeURIComponent(q) + '&limit=' + (limit + 4) + '&lang=en&bbox=' + CA_BBOX;
     var req = fetch(url, c ? { signal: c.signal } : {}).then(function (res) {
-      if (!res.ok) throw new Error('photon ' + res.status);
+      if (!res.ok) throw new Error('http ' + res.status);
       return res.json();
     });
     var late = new Promise(function (_, reject) {
       setTimeout(function () { reject(timeoutError()); if (c) c.abort(); }, ms);
     });
-    return Promise.race([req, late]).then(function (j) {
+    return Promise.race([req, late]);
+  }
+
+  /* ArcGIS World Geocoder: "2580 Bancroft Way, Berkeley, CA, 94704, USA" reads as
+     "2580 Bancroft Way, Berkeley, CA 94704" */
+  function arcKey() { return ARCGIS_KEY ? '&token=' + encodeURIComponent(ARCGIS_KEY) : ''; }
+  function arcLabel(s) {
+    return String(s).replace(/, USA$/, '').replace(/, (CA|California), (\d{5})(-\d{4})?$/, ', CA $2').replace(/, California$/, ', CA');
+  }
+  function arcSuggest(q, limit) {
+    var url = ARCGIS + 'suggest?f=json&text=' + encodeURIComponent(q) + '&countryCode=USA&searchExtent=' + CA_BBOX +
+      '&location=' + CA_CENTER + '&maxSuggestions=' + (limit + 2) + arcKey();
+    return getJSON(url, 4000).then(function (j) {
+      return (j.suggestions || []).filter(function (s) {
+        return !s.isCollection && /, CA(, \d{5})?$/.test(String(s.text).replace(/, USA$/, ''));
+      }).slice(0, limit).map(function (s) { return { label: arcLabel(s.text), text: s.text, magicKey: s.magicKey, arc: true }; });
+    });
+  }
+  function arcFind(text, magicKey) {
+    var url = ARCGIS + 'findAddressCandidates?f=json&singleLine=' + encodeURIComponent(text) +
+      (magicKey ? '&magicKey=' + encodeURIComponent(magicKey) : '') + '&countryCode=USA&searchExtent=' + CA_BBOX +
+      '&location=' + CA_CENTER + '&maxLocations=1&outFields=Subregion,Region' + arcKey();
+    return getJSON(url, 6000).then(function (j) {
+      var c = j.candidates && j.candidates[0];
+      if (!c || !c.location || c.score < 75) return null;
+      var a = c.attributes || {};
+      if (a.Region && a.Region !== 'California') return { outside: true };
+      return { label: arcLabel(c.address), lon: c.location.x, lat: c.location.y, county: countyName(a.Subregion) };
+    });
+  }
+
+  function photon(q, limit, ms) {
+    var url = PHOTON + '?q=' + encodeURIComponent(q) + '&limit=' + (limit + 4) + '&lang=en&bbox=' + CA_BBOX;
+    return getJSON(url, ms).then(function (j) {
       var seen = {}, outl = [];
       (j.features || []).forEach(function (f) {
         var p = f.properties || {};
@@ -428,7 +465,7 @@
   function census(q) {
     return new Promise(function (resolve, reject) {
       var cb = 'vfCensus' + (++jsonpN) + '_' + Date.now(), s = document.createElement('script'), done = false;
-      var timer = setTimeout(function () { finish(); reject(new Error('census timeout')); }, 9000);
+      var timer = setTimeout(function () { finish(); reject(new Error('census timeout')); }, 6000);
       function finish() {
         done = true; clearTimeout(timer);
         try { delete window[cb]; } catch (e) { window[cb] = undefined; }
@@ -450,29 +487,39 @@
   }
 
   /* Free text. A city, town or ZIP code that matches the built-in list exactly is shown at once.
-     A street address goes to the Census Bureau first (it knows address ranges). Anything else,
-     or a miss, goes to Photon, and if Photon is slow or finds nothing the closest built-in
-     place is used before giving up. */
+     A street address goes to the Census Bureau first (exact when the city or ZIP is included),
+     then to ArcGIS suggestions: one match is shown, several are listed to pick from. Anything
+     else goes to the ArcGIS geocoder, then Photon, then the closest built-in place. */
   function lookupText(q) {
     var street = /^\s*\d+\s+\S/.test(q);
     var local = street ? [] : localMatches(q, 1);
     if (local.length && (local[0].exact || /^\s*\d{5}\s*$/.test(q))) { showFor(local[0]); return Promise.resolve(); }
     message(T('Looking up', 'Buscando') + ' &ldquo;' + esc(q) + '&rdquo;&hellip;', 'busy');
-    var notFound = function () { message(T('We couldn&rsquo;t find that address in California. Try adding the city or ZIP code, or pick a county on the map below.', 'No encontramos esa dirección en California. Agregue la ciudad o el código postal, o elija un condado en el mapa de abajo.'), 'warn'); };
-    var first = street ? census(q).catch(function () { return null; }) : Promise.resolve(null);
+    var answered = false, listed = false;
+    function heard(h) { answered = true; return h; }
+    function none() { return null; }
+    var first = street ? census(q).then(heard, none).then(function (hit) {
+      if (hit) return hit;
+      return arcSuggest(q, 6).then(function (s) {
+        answered = true;
+        if (s.length === 1) return arcFind(s[0].text, s[0].magicKey).catch(none);
+        if (s.length > 1) { items = s; active = -1; draw(); input.focus(); listed = true; }
+        return null;
+      }, none);
+    }) : Promise.resolve(null);
     return first.then(function (hit) {
+      if (hit || listed) return hit;
+      return arcFind(q).then(function (h) { return heard(h && (!street || /^\d/.test(h.label)) ? h : null); }, none);
+    }).then(function (hit) {
+      if (hit || listed) return hit;
+      return photon(q, 1, 5000).then(function (r) { return heard(r[0] || null); }, none);
+    }).then(function (hit) {
+      if (listed) { message(T('More than one California address matches. Pick one from the list, or add the city or ZIP code.', 'Hay más de una dirección en California que coincide. Elija una de la lista o agregue la ciudad o el código postal.'), 'warn'); return; }
       if (hit && hit.outside) { message(T('That address is outside California. This lookup covers California addresses only.', 'Esa dirección está fuera de California. Esta búsqueda solo cubre direcciones de California.'), 'warn'); return; }
       if (hit) { showFor(hit); return; }
-      return photon(q, 1, 6000).then(function (r) {
-        if (r.length) showFor(r[0]);
-        else if (local.length) showFor(local[0]);
-        else notFound();
-      }, function (e) {
-        if (local.length) { showFor(local[0]); return; }
-        throw e;
-      });
-    }).catch(function () {
-      message(T('The address service didn&rsquo;t respond. Try again in a moment, type a city or ZIP code, or pick a county on the map below.', 'El servicio de direcciones no respondió. Intente de nuevo en un momento, escriba una ciudad o un código postal, o elija un condado en el mapa de abajo.'), 'warn');
+      if (local.length) { showFor(local[0]); return; }
+      if (answered) message(T('We couldn&rsquo;t find that address in California. Try adding the city or ZIP code, or pick a county on the map below.', 'No encontramos esa dirección en California. Agregue la ciudad o el código postal, o elija un condado en el mapa de abajo.'), 'warn');
+      else message(T('The address service didn&rsquo;t respond. Try again in a moment, type a city or ZIP code, or pick a county on the map below.', 'El servicio de direcciones no respondió. Intente de nuevo en un momento, escriba una ciudad o un código postal, o elija un condado en el mapa de abajo.'), 'warn');
     });
   }
 
@@ -501,7 +548,12 @@
     if (!it) return;
     input.value = it.label;
     close();
-    showFor(it);
+    if (!it.arc) { showFor(it); return; }
+    /* an ArcGIS suggestion carries no coordinates yet, so find it first */
+    message(T('Looking up', 'Buscando') + ' &ldquo;' + esc(it.label) + '&rdquo;&hellip;', 'busy');
+    arcFind(it.text, it.magicKey).then(function (h) {
+      if (h && !h.outside) showFor(h); else lookupText(it.label);
+    }, function () { lookupText(it.label); });
   }
 
   input.addEventListener('input', function () {
@@ -509,18 +561,19 @@
     clearTimeout(timer);
     lastQ = q;
     if (q.length < 3) { close(); return; }
-    /* built-in places and ZIP codes show at once; Photon adds streets and landmarks if it answers in time */
+    /* built-in places and ZIP codes show at once; ArcGIS (or Photon if ArcGIS fails) adds streets
+       and landmarks when it answers. Answers for an older query are dropped. */
     var local = localMatches(q, 6);
     if (document.activeElement === input) { items = local; active = -1; draw(); }
     if (local.length >= 6) return;
     timer = setTimeout(function () {
-      photon(q, 6, 6000, true).then(function (r) {
+      arcSuggest(q, 6).catch(function () { return photon(q, 6, 4000); }).then(function (r) {
         if (q !== lastQ || document.activeElement !== input) return;
-        var seen = {}, both = [];
-        local.concat(r).forEach(function (it) { var k = it.label.toLowerCase(); if (!seen[k]) { seen[k] = 1; both.push(it); } });
+        var first = /^\s*\d/.test(q) ? r.concat(local) : local.concat(r), seen = {}, both = [];
+        first.forEach(function (it) { var k = it.label.toLowerCase(); if (!seen[k]) { seen[k] = 1; both.push(it); } });
         items = both.slice(0, 6); active = -1; draw();
       }).catch(function () { /* suggestions are optional; Enter still works */ });
-    }, 250);
+    }, 200);
   });
   input.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowDown' && items.length) { active = (active + 1) % items.length; draw(); e.preventDefault(); }
