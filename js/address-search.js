@@ -7,10 +7,14 @@
      - the climate match for the 4 km square the point sits in,
      - how busy the chosen month usually is, statewide.
 
-   Geocoding services (the only network calls):
-     - Photon (photon.komoot.io, OpenStreetMap data) for suggestions as you type,
-     - U.S. Census Bureau geocoder for full street addresses, called as JSONP because
-       the service does not send CORS headers.
+   Where the coordinates come from:
+     - California cities, towns and ZIP codes come from a list built into the page
+       (data/places.js, from the Census Bureau's Gazetteer files), so they need no network call,
+     - the U.S. Census Bureau geocoder handles full street addresses, called as JSONP because
+       the service does not send CORS headers,
+     - Photon (photon.komoot.io, OpenStreetMap data) adds street and landmark suggestions.
+       It is a free public service that can be slow, so every Photon call has a time limit and
+       the built-in list never waits for it.
    Nothing typed is stored by this page.
 
    Depends on globals defined by app.js: CD (county data), PD (area data), M (map state),
@@ -335,9 +339,53 @@
     return r;
   }
 
+  /* ---------- built-in California places and ZIP codes ---------- */
+
+  function norm(s) {
+    return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  var PL = null;
+  function placeIndex() {
+    /* a name like "San Buenaventura (Ventura)" can also be found by the name in parentheses */
+    if (!PL && window.VF_PLACES) PL = window.VF_PLACES.p.map(function (p) {
+      var m = /\(([^)]+)\)/.exec(p[0]);
+      return { n: norm(p[0]), a: m ? norm(m[1]) : null, p: p };
+    });
+    return PL;
+  }
+  function countyOf(lon, lat) { var xy = project(lon, lat); return locate(xy[0], xy[1], shapes().county); }
+
+  /* Places whose name starts with what was typed (then places with a word that does), cities
+     and towns first; or ZIP codes that start with the digits typed. "Bakersfield, CA" and
+     "Coalinga CA 93210" are read as the place name. */
+  function localMatches(q, limit) {
+    var nq = norm(q), out = [];
+    if (!window.VF_PLACES || !nq) return out;
+    if (/^\d+$/.test(nq)) {
+      if (nq.length < 3 || nq.length > 5) return out;
+      window.VF_PLACES.z.forEach(function (z) {
+        if (out.length < limit && z[0].indexOf(nq) === 0) out.push({ label: z[0] + ', CA', lat: z[1], lon: z[2], local: true });
+      });
+      return out;
+    }
+    nq = nq.replace(/ \d{5}$/, '').replace(/ (ca|california)$/, '');
+    if (/\d/.test(nq) || nq.length < 2) return out;
+    var exact = [], start = [], word = [];
+    placeIndex().forEach(function (e) {
+      if (e.n === nq || e.a === nq) exact.push(e);
+      else if (e.n.indexOf(nq) === 0 || (e.a && e.a.indexOf(nq) === 0)) start.push(e);
+      else if (e.n.indexOf(' ' + nq) > 0) word.push(e);
+    });
+    return exact.concat(start, word).slice(0, limit).map(function (e) {
+      return { label: e.p[0] + ', CA', lat: e.p[1], lon: e.p[2], local: true, exact: e.n === nq || e.a === nq };
+    });
+  }
+
   /* ---------- geocoding ---------- */
 
   function countyName(s) { return s ? String(s).replace(/ County$/, '') : null; }
+  function timeoutError() { var e = new Error('timeout'); e.name = 'TimeoutError'; return e; }
 
   function photonLabel(p) {
     var line1 = p.housenumber && p.street ? p.housenumber + ' ' + p.street : (p.name || p.street || '');
@@ -349,15 +397,20 @@
     return parts.filter(Boolean).join(', ');
   }
 
-  var ctl = null;
-  function photon(q, limit) {
-    if (ctl) ctl.abort();
-    ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  /* Photon gets ms milliseconds to answer. A suggestion request also cancels the one before it. */
+  var sugCtl = null;
+  function photon(q, limit, ms, forSuggest) {
+    var c = typeof AbortController === 'function' ? new AbortController() : null;
+    if (forSuggest) { if (sugCtl) sugCtl.abort(); sugCtl = c; }
     var url = PHOTON + '?q=' + encodeURIComponent(q) + '&limit=' + (limit + 4) + '&lang=en&bbox=' + CA_BBOX;
-    return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (res) {
+    var req = fetch(url, c ? { signal: c.signal } : {}).then(function (res) {
       if (!res.ok) throw new Error('photon ' + res.status);
       return res.json();
-    }).then(function (j) {
+    });
+    var late = new Promise(function (_, reject) {
+      setTimeout(function () { reject(timeoutError()); if (c) c.abort(); }, ms);
+    });
+    return Promise.race([req, late]).then(function (j) {
       var seen = {}, outl = [];
       (j.features || []).forEach(function (f) {
         var p = f.properties || {};
@@ -396,22 +449,30 @@
     });
   }
 
-  /* Free text: a street address goes to the Census Bureau first (it knows address ranges),
-     anything else, or a miss, goes to Photon. */
+  /* Free text. A city, town or ZIP code that matches the built-in list exactly is shown at once.
+     A street address goes to the Census Bureau first (it knows address ranges). Anything else,
+     or a miss, goes to Photon, and if Photon is slow or finds nothing the closest built-in
+     place is used before giving up. */
   function lookupText(q) {
     var street = /^\s*\d+\s+\S/.test(q);
+    var local = street ? [] : localMatches(q, 1);
+    if (local.length && (local[0].exact || /^\s*\d{5}\s*$/.test(q))) { showFor(local[0]); return Promise.resolve(); }
     message(T('Looking up', 'Buscando') + ' &ldquo;' + esc(q) + '&rdquo;&hellip;', 'busy');
+    var notFound = function () { message(T('We couldn&rsquo;t find that address in California. Try adding the city or ZIP code, or pick a county on the map below.', 'No encontramos esa dirección en California. Agregue la ciudad o el código postal, o elija un condado en el mapa de abajo.'), 'warn'); };
     var first = street ? census(q).catch(function () { return null; }) : Promise.resolve(null);
     return first.then(function (hit) {
       if (hit && hit.outside) { message(T('That address is outside California. This lookup covers California addresses only.', 'Esa dirección está fuera de California. Esta búsqueda solo cubre direcciones de California.'), 'warn'); return; }
       if (hit) { showFor(hit); return; }
-      return photon(q, 1).then(function (r) {
+      return photon(q, 1, 6000).then(function (r) {
         if (r.length) showFor(r[0]);
-        else message(T('We couldn&rsquo;t find that address in California. Try adding the city or ZIP code, or pick a county on the map below.', 'No encontramos esa dirección en California. Agregue la ciudad o el código postal, o elija un condado en el mapa de abajo.'), 'warn');
+        else if (local.length) showFor(local[0]);
+        else notFound();
+      }, function (e) {
+        if (local.length) { showFor(local[0]); return; }
+        throw e;
       });
-    }).catch(function (e) {
-      if (e && e.name === 'AbortError') return;
-      message(T('The address service didn&rsquo;t respond. Try again in a moment, or pick a county on the map below.', 'El servicio de direcciones no respondió. Intente de nuevo en un momento o elija un condado en el mapa de abajo.'), 'warn');
+    }).catch(function () {
+      message(T('The address service didn&rsquo;t respond. Try again in a moment, type a city or ZIP code, or pick a county on the map below.', 'El servicio de direcciones no respondió. Intente de nuevo en un momento, escriba una ciudad o un código postal, o elija un condado en el mapa de abajo.'), 'warn');
     });
   }
 
@@ -426,7 +487,9 @@
   function draw() {
     if (!items.length) { close(); return; }
     list.innerHTML = items.map(function (it, i) {
-      return '<li role="option" id="lkOpt' + i + '" data-i="' + i + '"' + (i === active ? ' aria-selected="true" class="on"' : ' aria-selected="false"') + '>' + esc(it.label) + '</li>';
+      var c = it.local ? (it.county || (it.county = countyOf(it.lon, it.lat))) : null;
+      return '<li role="option" id="lkOpt' + i + '" data-i="' + i + '"' + (i === active ? ' aria-selected="true" class="on"' : ' aria-selected="false"') + '>' + esc(it.label) +
+        (c ? ' <span class="lk-sub">' + esc(T(c + ' County', 'Condado de ' + c)) + '</span>' : '') + '</li>';
     }).join('');
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
@@ -444,12 +507,18 @@
   input.addEventListener('input', function () {
     var q = input.value.trim();
     clearTimeout(timer);
+    lastQ = q;
     if (q.length < 3) { close(); return; }
+    /* built-in places and ZIP codes show at once; Photon adds streets and landmarks if it answers in time */
+    var local = localMatches(q, 6);
+    if (document.activeElement === input) { items = local; active = -1; draw(); }
+    if (local.length >= 6) return;
     timer = setTimeout(function () {
-      lastQ = q;
-      photon(q, 6).then(function (r) {
+      photon(q, 6, 6000, true).then(function (r) {
         if (q !== lastQ || document.activeElement !== input) return;
-        items = r; active = -1; draw();
+        var seen = {}, both = [];
+        local.concat(r).forEach(function (it) { var k = it.label.toLowerCase(); if (!seen[k]) { seen[k] = 1; both.push(it); } });
+        items = both.slice(0, 6); active = -1; draw();
       }).catch(function () { /* suggestions are optional; Enter still works */ });
     }, 250);
   });
