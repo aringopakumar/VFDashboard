@@ -301,6 +301,8 @@
     $('lkShow').onclick = function () {
       if (typeof isArea === 'function' && isArea()) setLayer('rate');
       if (typeof showCounty === 'function') showCounty(r.county);
+      /* the map scrolls under the pointer; don't let that hover replace the looked-up county */
+      if (window.M) M.hold = Date.now() + 1500;
     };
     pin(r.x, r.y);
     LAST = r;

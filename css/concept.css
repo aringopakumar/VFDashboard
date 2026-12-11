@@ -24,13 +24,15 @@ button{font-family:inherit}
 .navbtn::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
 .nav.open .navbtn::after{transform:translateY(2px) rotate(-135deg)}
 .navbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-@media(max-width:920px){
+@media(max-width:600px){
  .navbtn{display:inline-flex}
  .navlinks{display:none;position:absolute;left:0;right:0;top:100%;margin:0;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 8px 18px rgba(0,0,0,.08);padding:6px 24px 12px;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
  .nav.open .navlinks{display:grid}
  .nav .navlinks a{padding:10px 0;border-bottom:1px solid var(--line)}
  .nav .navlinks a.on{border-bottom-color:var(--navy)}}
 @media(max-width:640px){.navlinks{padding:4px 16px 10px}}
+.nav[data-pages] .navlinks a{font-size:15px;font-weight:650}
+.nav[data-pages] .navlinks a[aria-current=page]{color:var(--navy);border-bottom-color:var(--navy)}
 
 .draftbar .bshort,.gov .bshort{display:none}
 @media(max-width:700px){.draftbar .bfull,.gov .bfull{display:none}.draftbar .bshort,.gov .bshort{display:inline}}
@@ -203,6 +205,69 @@ html.es .hero h1{max-width:30ch}
 
 /* ---- crew handout: hidden on screen, the only thing printed when asked for ---- */
 .handout{display:none}
+/* ---- pages: js/pages.js shows one at a time ---- */
+.page[hidden]{display:none!important}
+html.allpages .pnav{display:none}
+.phead{background:#fff;padding:34px 0 26px;border-bottom:1px solid var(--line)}
+.phead h1{max-width:26ch} html.es .phead h1{max-width:32ch}
+.phead .lede{font-size:19px;color:var(--ink2);max-width:66ch;margin:12px 0 0}
+.phead h1:focus,.page h2:focus{outline:none}
+.pnav{padding:26px 0 40px;border-top:1px solid var(--line);background:var(--plane)}
+.pnav .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.pnav a{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:48%;padding:12px 18px;border:1.5px solid var(--navy);border-radius:12px;background:#fff;color:var(--navy);font-weight:750;font-size:17px;text-decoration:none;line-height:1.3}
+.pnav a small{font-size:13px;font-weight:650;color:var(--muted);text-transform:none}
+.pnav a.next{margin-left:auto;text-align:right}
+.pnav a:hover{background:var(--navy);color:#fff} .pnav a:hover small{color:#dfe6f6}
+.pnav a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* ---- protection: six big steps, little text ---- */
+.protect2{padding:54px 0;background:#fff}
+.protect2 h2{font-size:30px}
+.protect2 .lead{font-size:18.5px;color:var(--ink2)}
+.steps6{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.steps6 li{display:flex;flex-direction:column;gap:6px;background:var(--plane);border:1px solid var(--line);border-radius:16px;padding:22px 22px 24px}
+.steps6 .ic{width:60px;height:60px;color:var(--navy);margin-bottom:4px}
+.steps6 li>b{font-size:22px;line-height:1.2;color:var(--ink)}
+.steps6 li>span{font-size:17px;line-height:1.45;color:var(--ink2)}
+.nomask2{margin:22px 0 0;background:#fdf1ec;border:1.5px solid #e9a98b;border-left:8px solid #b8451f;border-radius:12px;padding:16px 20px;font-size:18px;line-height:1.45;color:var(--ink2)}
+.nomask2 b{color:#8d3413}
+.protect2 .help{margin-top:26px}
+.protect2 .helpmain p{font-size:16.5px} .protect2 .helpmain .contact{font-size:18px}
+.protect2 .helpside .btn{margin:4px 0 6px}
+.guides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 40px;margin-top:30px}
+.guides h3{font-size:18px;margin-bottom:6px}
+.glinks{list-style:none;margin:0;padding:0}
+.glinks li{padding:9px 0;border-top:1px solid var(--line)}
+.glinks a{font-weight:650;line-height:1.35}
+.glinks li>span{display:block;font-size:13.5px;color:var(--muted);margin-top:1px}
+.glinks li>span:empty{display:none}
+
+/* ---- home: which workers face the most risk ---- */
+.big3{margin:4px 0 22px}
+.big3 .stat{padding:18px 20px}
+.big3 .stat b{font-size:40px}
+.big3 .stat span{font-size:15.5px}
+.kernhome .card{display:flex;flex-direction:column}
+.kernhome .hbars{grid-template-columns:minmax(120px,1.3fr) minmax(0,1.6fr) auto;margin:4px 0 6px}
+.kernhome .hint{margin-top:auto;padding-top:10px}
+.morelink{margin:22px 0 0}
+.morelink .btn{font-size:16px;padding:11px 18px}
+
+@media(max-width:960px){.steps6{grid-template-columns:repeat(2,minmax(0,1fr))}.guides{grid-template-columns:1fr}}
+@media(max-width:640px){
+ .steps6{grid-template-columns:1fr;gap:12px}
+ .steps6 li{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:14px;padding:16px 18px}
+ .steps6 .ic{width:46px;height:46px;margin:0}
+ .steps6 li>b{font-size:19px;flex:1 1 0;min-width:0}
+ .steps6 li>span{flex:1 1 100%;font-size:16px}
+ .protect2 h2{font-size:25px} .protect2{padding:40px 0}
+ .nomask2{font-size:16.5px}
+ .phead .lede{font-size:17.5px}
+ .big3 .stat b{font-size:34px}
+ .pnav a{max-width:100%;flex:1 1 100%} .pnav a.next{margin-left:0}
+ .kernhome .hbars{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;font-size:13.5px}
+}
+
 @media print{
  body.print-handout{background:#fff}
  body.print-handout>*:not(#handout):not(svg){display:none!important}

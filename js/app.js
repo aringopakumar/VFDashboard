@@ -127,7 +127,7 @@ function setLayer(l){M.layer=l;paint()}
 function mapInit(){
   buildHi();
   document.querySelectorAll('#counties .cty').forEach(function(el){var n=el.getAttribute('data-n');
-    ['mouseenter','focus','click'].forEach(function(ev){el.addEventListener(ev,function(){showCounty(n)})})});
+    ['mouseenter','focus','click'].forEach(function(ev){el.addEventListener(ev,function(e){if(e.type==='mouseenter'&&Date.now()<(M.hold||0))return;showCounty(n)})})});
   document.querySelectorAll('#pumas .pum').forEach(function(el){var k=el.getAttribute('data-i');
     ['mouseenter','focus','click'].forEach(function(ev){el.addEventListener(ev,function(){showArea(k)})})});
   $('lyRate').onclick=function(){setLayer('rate')};$('lyModel').onclick=function(){setLayer('model')};
@@ -225,7 +225,9 @@ function ybTable(){
 function ybOptions(){var sa=$('ybArea'),names=Object.keys(YB.areas).filter(function(k){return k!=='California'}).sort();
   sa.innerHTML='<option value="California">'+T('California (statewide)','California (todo el estado)')+'</option>'+names.map(function(k){return '<option value="'+k+'">'+cName(k)+'</option>'}).join('');sa.value=ybArea}
 function ybSync(full){$('ybYear').value=String(ybYear);$('ybArea').value=ybArea;ybDraw();ybReadout();if(full){ybFind()}ybTable()}
-function ybGo(n){if(!YB.areas[n])return;ybArea=n;ybSync(1);$('years').scrollIntoView({behavior:'smooth',block:'start'})}
+/* open the page that holds this section (js/pages.js), or just scroll to it */
+function vfGo(id){if(window.VFGo)VFGo(id);else $(id).scrollIntoView({behavior:'smooth',block:'start'})}
+function ybGo(n){if(!YB.areas[n])return;ybArea=n;ybSync(1);vfGo('years')}
 function ybInit(){
   var sa=$('ybArea');if(!sa)return;ybOptions();
   $('ybYear').innerHTML=YB.years.map(function(y){return '<option>'+y+'</option>'}).join('');
@@ -304,7 +306,7 @@ function kcPaint(){
   kcShow(KC.sel);
 }
 function kcSetLayer(l){KC.layer=l;kcPaint()}
-function kcGo(k,l){if(l)KC.layer=l;kcPaint();if(k)kcShow(k);$('kernclose').scrollIntoView({behavior:'smooth',block:'start'})}
+function kcGo(k,l){if(l)KC.layer=l;kcPaint();if(k)kcShow(k);vfGo('kernclose')}
 function kcText(){
   KC.ids.forEach(function(k,j){var p=$('kcp_'+k);if(p)p.setAttribute('aria-label',kShort(k));var b=$('kcb_'+k);if(b)b.textContent=kShort(k);
     var t=$('kcLabels')&&$('kcLabels').children[j];if(t)t.textContent=kLab(k)})}
@@ -374,13 +376,17 @@ function kcIndCounty(){
   $('kcIndC').innerHTML=rows.map(function(r){var g=seen[r.code]>1?' <span style="color:var(--muted)">('+(r.tier===1?T('soil-disturbing','remueven la tierra'):T('other outdoor','otro trabajo al aire libre'))+')</span>':'';
     return '<div class="nm">'+r.code+' '+T(r.title,NAICS_ES[r.code]||r.title)+g+'</div><div class="bar"><i style="width:'+(100*r.people/mx).toFixed(1)+'%;background:'+(r.tier===1?'#2a807a':'#7fbdb7')+'"></i></div><div class="v"><b>'+num(r.people)+'</b> '+T('at','en')+' '+num(r.sites)+T(' sites',' sitios')+'</div>'}).join('');
 }
+/* home page: the five largest soil-disturbing industries in Kern County */
+function homeInd(){var h=$('homeInd');if(!h)return;
+  var rows=KA.d3.filter(function(r){return r.tier===1}).sort(function(a,b){return b.people-a.people}).slice(0,5),mx=rows.length?rows[0].people:1;
+  h.innerHTML=rows.map(function(r){return '<div class="nm">'+T(r.title,NAICS_ES[r.code]||r.title)+'</div><div class="bar"><i style="width:'+(100*r.people/mx).toFixed(1)+'%;background:#2a807a"></i></div><div class="v"><b>'+num(r.people)+'</b></div>'}).join('')}
 document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('#kcPanel [data-kyb]'):null;if(!t)return;e.preventDefault();ybGo(t.getAttribute('data-kyb'))});
 function tabsInit(){var t=['tab1','tab2','tab3'];
   function pick(i,focus){t.forEach(function(j,k){var b=$(j);b.setAttribute('aria-selected',k===i?'true':'false');b.tabIndex=k===i?0:-1;$('pane'+(k+1)).hidden=k!==i});if(focus)$(t[i]).focus()}
   t.forEach(function(id,i){var b=$(id);$('pane'+(i+1)).setAttribute('aria-labelledby',id);b.onclick=function(){pick(i)};
     b.onkeydown=function(e){var n=e.key==='ArrowRight'?(i+1)%3:e.key==='ArrowLeft'?(i+2)%3:e.key==='Home'?0:e.key==='End'?2:-1;if(n>=0){e.preventDefault();pick(n,true)}}});
   pick(0)}
-function navInit(){var as=document.querySelectorAll('.nav a');if(!('IntersectionObserver' in window))return;
+function navInit(){var as=document.querySelectorAll('.nav a');if(!('IntersectionObserver' in window)||document.querySelector('.nav[data-pages]'))return;
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){as.forEach(function(a){var on=a.getAttribute('href')==='#'+e.target.id;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')})}})},{rootMargin:'-45% 0px -50% 0px'});
   ['lookup','symptoms','how','protect','map','years','kernclose','who','checked','tech'].forEach(function(id){var el=$(id);if(el)io.observe(el)})}
 
@@ -389,5 +395,6 @@ document.addEventListener('vf:lang',function(){
   M.fk=null;paint();
   if($('ybArea')){ybOptions();ybSync(1)}
   if($('kcmap')){kcText();kcLocCard();kcIndCounty();kcPaint()}
+  homeInd();
 });
-document.addEventListener('DOMContentLoaded',function(){mapInit();ybInit();kcInit();tabsInit();navInit();});
+document.addEventListener('DOMContentLoaded',function(){mapInit();ybInit();kcInit();tabsInit();navInit();homeInd();});
